@@ -1,0 +1,590 @@
+/**********************************************************
+
+    Organization    :Asymptopia Software | Software@theLimit
+
+    Website         :www.asymptopia.org
+
+    Author          :Charles B. Cosse
+
+    Email           :ccosse@asymptopia.org
+
+    Copyright       :(C) 2006-2014 Asymptopia Software
+
+    License         :All Rights Reserved
+
+***********************************************************/
+var Solver=function(board){
+	var me={};
+	
+	me.tray=null;
+	me.board=board;
+	me.localizer=new Localizer(board);
+	me.get_operator_plets=function(N){
+		
+		plets=[];
+		ops=[
+			['+'],
+			['+','-'],
+			['+','-','*'],
+			['+','-','*','/'],
+		];
+		available_ops=ops[window.LEVEL-1];
+		
+		if(N==1){
+			for(var oidx=0;oidx<available_ops.length;oidx++){
+				plets.push([available_ops[oidx]])
+			}
+		}
+		else if(N==2){
+			if(available_ops.indexOf('-')>-1 && available_ops.indexOf('/')>-1){
+				plets.push(['-','/']);
+				plets.push(['/','-']);
+			}
+			if(available_ops.indexOf('*')>-1 && available_ops.indexOf('/')>-1){
+				plets.push(['*','/']);
+				plets.push(['/','*']);
+			}
+			if(available_ops.indexOf('+')>-1 && available_ops.indexOf('/')>-1){
+				plets.push(['+','/']);
+				plets.push(['/','+']);
+			}	
+			if(available_ops.indexOf('+')>-1 && available_ops.indexOf('*')>-1){
+				plets.push(['+','*']);
+				plets.push(['*','+']);
+			}
+			if(available_ops.indexOf('-') && available_ops.indexOf('*')>-1){
+				plets.push(['-','*']);
+				plets.push(['*','-']);
+			}
+			
+			if(available_ops.indexOf('+') && available_ops.indexOf('-')>-1){
+				plets.push(['+','-']);
+				plets.push(['-','+']);
+			}
+			if(available_ops.indexOf('/')>-1){
+				plets.push(['/','/']);
+			}
+			if(available_ops.indexOf('*')>-1){
+				plets.push(['*','*']);
+			}
+			if(available_ops.indexOf('-')>-1){
+				plets.push(['-','-']);
+			}
+			if(available_ops.indexOf('+')>-1){
+				plets.push(['+','+']);
+			}
+		}	
+		return(plets);
+		
+	}
+	
+	me.plets={
+		'triplets':new Array(),
+		'doublets':new Array(),
+		'singlets':new Array(),
+		'operator_doublets':me.get_operator_plets(2),
+		'operator_singlets':me.get_operator_plets(1),
+	}
+	
+	me.expressions={
+	   'triplet_expressions':new Array(),
+	   'doublet_expressions':new Array(),
+	   'singlet_expressions':new Array(),
+	   'wc_triplet_expressions':new Array(),
+	   'wc_doublet_expressions':new Array(),
+	   'wc_singlet_expressions':new Array(),
+	   'wc_wc_doublet_expressions':new Array(),
+	}
+	me.str2pt=null;
+	
+	me.evaluate=function(expr){	
+		//log(expr);
+		var str='';
+		var val='';
+		for(var idx=0;idx<expr.length;idx++){
+			str=str+expr[idx];
+		}
+		try{
+			val=eval(str);
+			//log(str+" "+val);
+		}catch(e){log(e);}
+
+		return(val)
+	}
+	me.get3xPermutations=function(triplet){//receives single triplet list of len=3
+		p=[[1,2,3],[1,3,2],[2,1,3],[2,3,1],[3,1,2],[3,2,1]];
+		px3=[];//list of permuted "t"riplets
+		for(var pidx=0;pidx<p.length;pidx++){
+			tx3=[];//a permuted "t"riplet
+			for(var tidx=0;tidx<3;tidx++){
+				//#print 'pidx:',pidx,'  tidx:',tidx,'  p[pidx][tidx]-1=',p[pidx][tidx]-1,'  triplet[p[pidx][tidx]-1]=',triplet[p[pidx][tidx]-1]
+				tx3.push(triplet[p[pidx][tidx]-1]);
+			}
+			if(px3.indexOf(tx3)<0)px3.push(tx3);
+			//#print 'px3:',px3
+		}
+		return(px3);
+	}
+	me.get2xPermutations=function(doublet){
+		p=[[1,2],[2,1]];
+		px2=new Array();//list of permuted doublets
+		for(var pidx=0;pidx<p.length;pidx++){
+			dx2=new Array();//permuted doublet
+			for(var tidx=0;tidx<2;tidx++){
+				dx2.push(doublet[p[pidx][tidx]-1]);
+			}
+			if(get_count(dx2,px2)==0)px2.push(dx2);
+		}
+		return(px2);	
+	}
+	me.getStringValues=function(){
+		contents=me.tray.get_contents();
+		str_vals=new Array();
+		for(var cidx=0;cidx<contents.length;cidx++){
+			if(contents[cidx]["dtype"]=="NUMBER"){
+				fval=parseFloat(contents[cidx]["uchar"]);
+				str_vals.push(fval.toString());
+			}
+		}
+		//log(str_vals);
+		return str_vals;	
+	}
+	me.get3x2x1x=function(N){
+		//N=1,2,3 ~ singlets,doublets,triplets
+		//all unique index-triplets in set of 6 Tiles:
+		//if 2 "5"'s in tiles, two "5"-singlets returned, etc..
+		xplets=new Array();
+		num_times_cycled=0;
+		
+		str_vals=me.getStringValues();
+		//log(str_vals+"");
+		
+		//log("get3x2x1x: "+N);
+		
+		while(num_times_cycled<1){//major time consumer! print ratio when added vs idx on this before v2.0 release
+			for(var idx=0;idx<window.NN-N;idx++){
+				i_plet=new Array();
+				s_plet=new Array();
+				for(var jdx=0;jdx<N;jdx++){
+					i_plet.push(parseFloat(str_vals[idx+jdx]));//changed to "float" v2.0
+				}
+				i_plet.sort();
+				for(var jdx=0;jdx<N;jdx++){
+					s_plet.push(i_plet[jdx]+"");
+				}
+				
+				try{
+					if(get_count(s_plet,xplets)==0)xplets.push(s_plet);
+					else if(N==1 && get_count(s_plet,xplets)<get_count(s_plet[0],str_vals)){
+						xplets.push(s_plet);
+					}
+				}
+				catch(e){log(e);}
+			
+			}	
+			//str_vals=me.cycle_vals(str_vals);
+			num_times_cycled+=1;
+		}
+		//log(JSON.stringify(xplets));
+		return(xplets)
+	}
+	me.generate_expressions=function(tray){
+		//log("generate1:"+window.TIMER.elapsed());
+		me.tray=tray;
+		var available_plets=[
+			'triplets',
+			'doublets',
+			'singlets'
+		];
+		
+		while(me.plets['triplets'].length>0)me.plets['triplets'].pop();
+		while(me.plets['doublets'].length>0)me.plets['doublets'].pop();
+		while(me.plets['singlets'].length>0)me.plets['singlets'].pop();
+		
+		if(available_plets.indexOf('triplets')>-1){me.plets['triplets']=me.get3x2x1x(3);}
+		if(available_plets.indexOf('doublets')>-1){me.plets['doublets']=me.get3x2x1x(2);}
+		if(available_plets.indexOf('singlets')>-1){me.plets['singlets']=me.get3x2x1x(1);}
+		
+		while(me.expressions['triplet_expressions'].length>0){me.expressions['triplet_expressions'].pop();}
+		while(me.expressions['doublet_expressions'].length>0){me.expressions['doublet_expressions'].pop();}
+		while(me.expressions['singlet_expressions'].length>0){me.expressions['singlet_expressions'].pop();}
+		while(me.expressions['wc_triplet_expressions'].length>0){me.expressions['wc_triplet_expressions'].pop();}
+		while(me.expressions['wc_doublet_expressions'].length>0){me.expressions['wc_doublet_expressions'].pop();}
+		while(me.expressions['wc_singlet_expressions'].length>0){me.expressions['wc_singlet_expressions'].pop();}
+		while(me.expressions['wc_wc_doublet_expressions'].length>0){me.expressions['wc_wc_doublet_expressions'].pop();}
+		
+		MAX_REPLACEMENTS=window.MAX_REPLACEMENTS;
+		MAX_NUMS=window.MAX_NUMS;
+		
+		if(MAX_REPLACEMENTS[window.LEVEL-1]>=0 && available_plets.indexOf('triplets')>-1){
+			for(var pdx=0;pdx<me.plets['triplets'].length;pdx++){
+				permutations=me.get3xPermutations(me.plets['triplets'][pdx]);//permutations of idx+1 (i.e. 1,2,3 rather than 0,1,2)
+				for(var dummy=0;dummy<permutations.length;dummy++){
+					perm=permutations[dummy];
+					for(var odx=0;odx<me.plets['operator_doublets'].length;odx++){
+						expr=[perm[0],me.plets['operator_doublets'][odx][0],perm[1],me.plets['operator_doublets'][odx][1],perm[2]];//save these
+						value=me.evaluate(expr);
+						if(!value)continue;
+						me.expressions['triplet_expressions'].push([pdx,odx,expr,value]);
+						//log("added triplet expression:"+JSON.stringify(expr));
+					}
+				}
+			}
+		}
+		
+		if(MAX_REPLACEMENTS[window.LEVEL-1]>=1 && false){//self.global_config['ALLOW_WC3X3']['value']
+			//+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+			//"""deactivating: this works, but takes too long (testing, not generating (here)) by brute force.
+			;
+		}	
+		
+			//+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+		if(MAX_REPLACEMENTS[window.LEVEL-1]>=0){
+			for(var pdx=0;pdx<me.plets['doublets'].length;pdx++){
+				permutations=me.get2xPermutations(me.plets['doublets'][pdx]);//permutations of idx+1 (i.e. 1,2,3 rather than 0,1,2)
+				for(var dummy=0;dummy<permutations.length;dummy++){
+					perm=permutations[dummy];
+					for(var odx=0;odx<me.plets['operator_singlets'].length;odx++){
+						expr=[perm[0],me.plets['operator_singlets'][odx][0],perm[1]];
+						value=me.evaluate(expr);
+						if(!value)continue;
+						me.expressions['doublet_expressions'].push([pdx,odx,expr,value]);
+						//log("added doublet expression");
+					}
+				}
+			}
+		}	
+
+			//+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+		if(MAX_REPLACEMENTS[window.LEVEL-1]>=1){
+			//wc_idx=0
+			for(var pdx=0;pdx<me.plets['singlets'].length;pdx++){
+				for(var odx=0;odx<me.plets['operator_singlets'].length;odx++){
+					for(var val=0;val<MAX_NUMS[window.LEVEL-1];val++){
+						expr=[val+'.0',me.plets['operator_singlets'][odx][0],me.plets['singlets'][pdx][0]];
+						value=me.evaluate(expr);
+						if(!value)continue;
+						expr=['WC:'+val+'.0',me.plets['operator_singlets'][odx][0],me.plets['singlets'][pdx][0]];
+						me.expressions['wc_doublet_expressions'].push([pdx,odx,expr,value]);
+						//log("added wc_doublet_expression");
+					}
+				}
+			}
+			//wc_idx=1
+			for(var pdx=0;pdx<me.plets['singlets'].length;pdx++){
+				for(var odx=0;odx<me.plets['operator_singlets'].length;odx++){
+					for(var val=0;val<MAX_NUMS[window.LEVEL-1];val++){
+						expr=[me.plets['singlets'][pdx][0],me.plets['operator_singlets'][odx][0],val+'.0'];
+						value=me.evaluate(expr);
+						if(!value)continue;
+						expr=[me.plets['singlets'][pdx][0],me.plets['operator_singlets'][odx][0],'WC:'+val+'.0'];
+						me.expressions['wc_doublet_expressions'].push([pdx,odx,expr,value]);
+					}
+				}
+			}
+			//wc~operator){
+			for(var pdx=0;pdx<me.plets['doublets'].length;pdx++){
+				permutations=me.get2xPermutations(me.plets['doublets'][pdx])//permutations of idx+1 (i.e. 1,2,3 rather than 0,1,2)
+				for(var dummy=0;dummy<permutations.length;dummy++){
+					perm=permutations[dummy];
+					for(var odx=0;odx<me.plets['operator_singlets'].length;odx++){
+						expr=[perm[0],me.plets['operator_singlets'][odx][0],perm[1]];
+						value=me.evaluate(expr);
+						if(!value)continue;
+						expr=[perm[0],'WC:'+me.plets['operator_singlets'][odx][0],perm[1]];
+						me.expressions['wc_doublet_expressions'].push([pdx,odx,expr,value]);
+					}
+				}
+			}
+			//SHUFFLE EXPRESSIONS TO GET EVEN REPRESENTATION
+			for(var dummy=0;dummy<me.expressions['wc_doublet_expressions'].length;dummy++){
+				insert_idx=parseInt((me.expressions['wc_doublet_expressions'].length-2) *Math.random());
+				expr2insert=me.expressions['wc_doublet_expressions'].pop();
+				me.expressions['wc_doublet_expressions'].splice(insert_idx,0,expr2insert);
+			}
+
+		}
+		
+			//+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+		if(MAX_REPLACEMENTS[window.LEVEL-1]>=2){
+			//wc_idx=1 AND wc_idx=2
+			for(var v1=0;v1<MAX_NUMS[window.LEVEL-1];v1++){
+				for(var v2=0;v2<MAX_NUMS[window.LEVEL-1];v2++){
+					for(var odx=0;odx<me.plets['operator_singlets'].length;odx++){
+						expr=[v1+'.0',me.plets['operator_singlets'][odx][0],v2+'.0'];
+						value=me.evaluate(expr);
+						if(!value)continue;
+						expr=['WC:'+v1+'.0',me.plets['operator_singlets'][odx][0],'WC:'+v2+'.0'];
+						me.expressions['wc_wc_doublet_expressions'].push([0,odx,expr,value]);//what did "pdx"(now "0") do?
+					}
+				}
+			}
+		}				
+			//+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+		if(MAX_REPLACEMENTS[window.LEVEL-1]>=0){
+			for(var pdx=0;pdx<me.plets['singlets'].length;pdx++){
+				expr=[me.plets['singlets'][pdx][0]];
+				value=me.evaluate(expr[0]);
+				if(!value)continue;
+				me.expressions['singlet_expressions'].push([pdx,null,expr,value]);
+			}
+		}	
+			//+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+		if(MAX_REPLACEMENTS[window.LEVEL-1]>=1){
+			//wc_idx=0
+			for(var pdx=0;pdx<MAX_NUMS[window.LEVEL-1];pdx++){
+				expr=['WC:'+pdx+'.0'];
+				value=pdx;
+				if(!value)continue;
+				me.expressions['wc_singlet_expressions'].push([pdx,null,expr,value]);
+			}
+		}
+		//log("generate2:"+window.TIMER.elapsed());
+		
+		
+	}
+	
+	me.construct_submission=function(lhs_expressions,rhs_expressions){
+		rlist=null;
+		stringValues=me.getAllStringValues();
+		
+		//log("stringValues:"+JSON.stringify(stringValues));
+		
+		for(var idx1=0;idx1<lhs_expressions.length;idx1++){
+			for(var idx2=0;idx2<rhs_expressions.length;idx2++){
+				
+				if(lhs_expressions[idx1][3]==rhs_expressions[idx2][3]){//check equality of expressions before equating
+					
+					//log(JSON.stringify(lhs_expressions[idx1])+"="+JSON.stringify(rhs_expressions[idx2]));
+					
+					combinedList=new Array();
+					for(var idx=0;idx<lhs_expressions[idx1][2].length;idx++){
+						combinedList.push(lhs_expressions[idx1][2][idx]);
+					}
+					combinedList.push('=');
+					for(var idx=0;idx<rhs_expressions[idx2][2].length;idx++){
+						combinedList.push(rhs_expressions[idx2][2][idx]);
+					}
+					var ok=1;
+					
+					for(var cidx=0;cidx<combinedList.length;cidx++){
+						count=get_count(combinedList[cidx],combinedList);
+						//log("cidx="+cidx+" count="+count);
+						try{
+							if(combinedList[cidx].search('WC:')>-1){;}//log("WC:"+combinedList[cidx]);
+							else if(combinedList[cidx].search("=")>-1){;}
+							else if(get_count(combinedList[cidx],stringValues)<count){
+								//print combinedList,elem,count,stringValues.count(elem)
+								//log(get_count(combinedList[cidx],stringValues)+" < "+count+" "+combinedList[cidx]+" "+JSON.stringify(stringValues)+" "+JSON.stringify(combinedList));
+								ok=0;
+							}
+						}
+						catch(e){log(e);}
+						
+					}
+					
+					/////////////////////////////////
+					//log(JSON.stringify(combinedList));
+					
+					if(ok==1){
+						//log(JSON.stringify(combinedList));
+						//log("localize1: "+window.timer.elapsed());
+						rlist=me.localizer.localize(combinedList);
+						//log("localize2: "+window.timer.elapsed());
+						if(rlist){
+							return rlist;
+						}
+					}
+				}
+			}
+		}
+		return rlist;
+	}
+	
+	me.getAllStringValues=function(){
+		contents=me.tray.get_contents();
+		str_values=new Array();
+		for(var cidx=0;cidx<contents.length;cidx++){
+			if(contents[cidx]['name']=="times")str_values.push(contents[cidx]['ukey']);
+			else if(contents[cidx]['name']=="divide")str_values.push(contents[cidx]['ukey']);
+			else str_values.push(contents[cidx]['uchar']);
+		}
+		return str_values;
+	}
+	
+	me.get_rlist=function(tray){
+		//log("get_rlist1:"+window.TIMER.elapsed());
+		
+		var triplet_expressions			=me.expressions['triplet_expressions'];
+		var doublet_expressions			=me.expressions['doublet_expressions'];
+		var singlet_expressions			=me.expressions['singlet_expressions'];
+		var wc_triplet_expressions		=me.expressions['wc_triplet_expressions'];
+		var wc_doublet_expressions		=me.expressions['wc_doublet_expressions'];
+		var wc_wc_doublet_expressions	=me.expressions['wc_wc_doublet_expressions'];
+		var wc_singlet_expressions		=me.expressions['wc_singlet_expressions'];
+		var operator_doublets			=me.plets['operator_doublets'];
+		var operator_singlets			=me.plets['operator_singlets'];
+		
+		me.options=new Array();//the result of this function
+		
+		//board get 1 copy 1x str_val array in preparation of numerous brute-force localization attempts:
+		////me.game.localizer.update_board_map()
+		
+		//num_commited=me.game.board.get_num_commited()
+		num_commited=0;
+		
+		MAX_REPLACEMENTS=[2,3,3,3];
+		MAX_NUMS=[10,15,19,20];
+		
+		
+		//ALLOW_WC3X3=me.game.global_config['ALLOW_WC3X3']['value']
+		//t0=time.time()
+		
+		rlist=null;
+
+
+		var ALLOW_WC3X3=false;
+/*		
+		if(me.board.num_commited>=7 && MAX_REPLACEMENTS[window.LEVEL-1]>=4){
+			rlist=me.construct_submission(wc_wc_doublet_expressions,wc_wc_doublet_expressions);
+			if(rlist)return rlist;
+		}		
+		
+		if(me.board.num_commited>=7 && MAX_REPLACEMENTS[window.LEVEL-1]>=3){
+			
+			if(ALLOW_WC3X3)rlist=me.construct_submission(wc_triplet_expressions,wc_wc_doublet_expressions);
+			if(rlist)return rlist;
+			if(ALLOW_WC3X3)rlist=me.construct_submission(wc_wc_doublet_expressions,wc_triplet_expressions);
+			if(rlist)return rlist;
+			
+			rlist=me.construct_submission(wc_doublet_expressions,wc_wc_doublet_expressions);
+			if(rlist)return rlist;
+			rlist=me.construct_submission(wc_wc_doublet_expressions,wc_doublet_expressions);
+			if(rlist)return rlist;
+			
+			rlist=me.construct_submission(wc_wc_doublet_expressions,wc_singlet_expressions);
+			if(rlist)return rlist;
+			rlist=me.construct_submission(wc_singlet_expressions,wc_wc_doublet_expressions);
+			if(rlist)return rlist;
+		}	
+*/			
+		if(me.board.num_commited>=3 && MAX_REPLACEMENTS[window.LEVEL-1]>=2){
+			
+			log("solver sec 3.0: ("+wc_triplet_expressions.length+","+wc_doublet_expressions.length+") "+window.TIMER.elapsed());
+			if(ALLOW_WC3X3)rlist=me.construct_submission(wc_triplet_expressions,wc_doublet_expressions);
+			if(rlist)return rlist;
+			rlist=me.construct_submission(wc_doublet_expressions,wc_triplet_expressions);
+			if(rlist)return rlist;
+			
+			log("solver sec 3.1: ("+triplet_expressions.length+","+wc_wc_doublet_expressions.length+") "+window.TIMER.elapsed());
+			rlist=me.construct_submission(triplet_expressions,wc_wc_doublet_expressions);
+			if(rlist)return rlist;
+			rlist=me.construct_submission(wc_wc_doublet_expressions,triplet_expressions);
+			if(rlist)return rlist;
+			
+			log("solver sec 3.2: ("+wc_triplet_expressions.length+","+wc_singlet_expressions.length+") "+window.TIMER.elapsed());
+			if(ALLOW_WC3X3)rlist=me.construct_submission(wc_triplet_expressions,wc_singlet_expressions);
+			if(rlist)return rlist;
+			rlist=me.construct_submission(wc_singlet_expressions,wc_triplet_expressions);
+			if(rlist)return rlist;
+			
+			log("solver sec 3.3: ("+wc_doublet_expressions.length+","+wc_singlet_expressions.length+") "+window.TIMER.elapsed());
+			rlist=me.construct_submission(wc_doublet_expressions,wc_singlet_expressions);
+			if(rlist)return rlist;
+			rlist=me.construct_submission(wc_singlet_expressions,wc_doublet_expressions);
+			if(rlist)return rlist;
+			
+			log("solver sec 3.4: ("+doublet_expressions.length+","+wc_wc_doublet_expressions.length+") "+window.TIMER.elapsed());
+			rlist=me.construct_submission(doublet_expressions,wc_wc_doublet_expressions);
+			if(rlist)return rlist;
+			rlist=me.construct_submission(wc_wc_doublet_expressions,doublet_expressions);
+			if(rlist)return rlist;
+			
+			log("solver sec 3.5: ("+wc_wc_doublet_expressions.length+","+singlet_expressions.length+") "+window.TIMER.elapsed());
+			rlist=me.construct_submission(wc_wc_doublet_expressions,singlet_expressions);
+			if(rlist)return rlist;
+			rlist=me.construct_submission(singlet_expressions,wc_wc_doublet_expressions);
+			if(rlist)return rlist;
+			
+			log("solver sec 3.6: ("+wc_doublet_expressions.length+","+wc_doublet_expressions.length+") "+window.TIMER.elapsed());
+			rlist=me.construct_submission(wc_doublet_expressions,wc_doublet_expressions);
+			if(rlist)return rlist;
+		}
+	
+		if(me.board.num_commited>=1){
+			
+			log("solver sec 2.0: ("+triplet_expressions.length+","+wc_doublet_expressions.length+") "+window.TIMER.elapsed());
+			rlist=me.construct_submission(triplet_expressions,wc_doublet_expressions);
+			if(rlist)return rlist;
+			rlist=me.construct_submission(wc_doublet_expressions,triplet_expressions);
+			if(rlist)return rlist;
+			/*
+			if ALLOW_WC3X3:rlist=me.construct_submission(wc_triplet_expressions,doublet_expressions);
+			if(rlist)return rlist;
+			if ALLOW_WC3X3:rlist=me.construct_submission(doublet_expressions,wc_triplet_expressions);
+			if(rlist)return rlist;
+			*/
+			
+			log("solver sec 2.1: ("+doublet_expressions.length+","+wc_doublet_expressions.length+") "+window.TIMER.elapsed());
+			rlist=me.construct_submission(doublet_expressions,wc_doublet_expressions);
+			if(rlist)return rlist;
+			rlist=me.construct_submission(wc_doublet_expressions,doublet_expressions);
+			if(rlist)return rlist;
+			
+			log("solver sec 2.2: ("+doublet_expressions.length+","+wc_singlet_expressions.length+") "+window.TIMER.elapsed());
+			rlist=me.construct_submission(doublet_expressions,wc_singlet_expressions);
+			if(rlist)return rlist;
+			rlist=me.construct_submission(wc_singlet_expressions,doublet_expressions);
+			if(rlist)return rlist;
+			
+			log("solver sec 2.3: ("+doublet_expressions.length+","+singlet_expressions.length+") "+window.TIMER.elapsed());
+			rlist=me.construct_submission(singlet_expressions,wc_doublet_expressions);
+			if(rlist)return rlist;
+			rlist=me.construct_submission(wc_doublet_expressions,singlet_expressions);
+			if(rlist)return rlist;
+			
+			log("solver sec 2.4: ("+wc_singlet_expressions.length+","+singlet_expressions.length+") "+window.TIMER.elapsed());
+			rlist=me.construct_submission(wc_singlet_expressions,singlet_expressions);
+			if(rlist)return rlist;
+			rlist=me.construct_submission(singlet_expressions,wc_singlet_expressions);
+			if(rlist)return rlist;
+		}
+		
+		if(me.board.num_commited==0){
+			
+			//All these require ALL tiles in tray ... need fast mask/filter/selection of viable candidates ...
+			
+			log("solver sec 1.0: ("+triplet_expressions.length+","+doublet_expressions.length+") "+window.TIMER.elapsed());
+			rlist=me.construct_submission(triplet_expressions,doublet_expressions);
+			if(rlist)return rlist;
+			rlist=me.construct_submission(doublet_expressions,triplet_expressions);
+			if(rlist)return rlist;
+			
+			log("solver sec 1.1: ("+triplet_expressions.length+","+singlet_expressions.length+") "+window.TIMER.elapsed());
+			rlist=me.construct_submission(triplet_expressions,singlet_expressions);
+			if(rlist)return rlist;
+			rlist=me.construct_submission(singlet_expressions,triplet_expressions);
+			if(rlist)return rlist;
+			
+			log("solver sec 1.2: ("+doublet_expressions.length+","+doublet_expressions.length+") "+window.TIMER.elapsed());
+			rlist=me.construct_submission(doublet_expressions,doublet_expressions);
+			if(rlist)return rlist;
+			
+			log("solver sec 1.3: ("+singlet_expressions.length+","+doublet_expressions.length+") "+window.TIMER.elapsed());
+			rlist=me.construct_submission(singlet_expressions,doublet_expressions);
+			if(rlist)return rlist;
+			rlist=me.construct_submission(doublet_expressions,singlet_expressions);
+			if(rlist)return rlist;
+			
+			log("solver sec 1.4: ("+singlet_expressions.length+","+singlet_expressions.length+") "+window.TIMER.elapsed());
+			rlist=me.construct_submission(singlet_expressions,singlet_expressions);
+			if(rlist)return rlist;
+		}
+
+
+		
+		return rlist;
+	}
+	
+	return me;
+}

@@ -1,0 +1,655 @@
+<!--
+/**********************************************************
+
+    Organization    :Asymptopia Software | Software@theLimit
+
+    Website         :www.asymptopia.org
+
+    Author          :Charles B. Cosse
+
+    Email           :ccosse@asymptopia.org
+
+    Copyright       :(C) 2006-2014 Asymptopia Software
+
+    License         :GPL-v3
+
+***********************************************************/
+-->
+<html>
+<head>
+<title>TuxMathScrabble</title>
+
+<meta charset='utf-8'>
+
+<link rel="stylesheet" href="./static/css/jquery.mobile-1.4.4.css">
+<link rel="icon" type="image/x-icon" href="/favicon.ico">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<style type="text/css">
+
+	@font-face {
+		font-family: 'Mickey';
+		src:url('./static/tms/mickey.ttf') format('truetype');
+	}
+
+	body{overflow:hidden;}
+//	table{cell-padding:0;cell-spacing:0;border-collapse:collapse;border-spacing:0px;}
+//	th,td{padding:0px;}
+
+	div.banner{text-shadow:none;font-family:Mickey;font-size:40px;vertical-align:center;width:100%;height:50px;text-align:center;background:#3ac468;color:#FFEE00;}
+	div.bg{background-size:100% 100%;background-position:center;background:#1d1d1d;opacity:1.0;}//
+	//div.spot{font-family:sans-serif;color:#FFFFFF; font-size:30px;border:1px solid;}
+
+	div.player1_op{text-shadow:none;font-family:sans-serif;color:#00FFFF;background:#3a68c4; font-size:10px;border:1px solid;opacity:1.0;cursor:pointer;cursor:hand;}
+	div.player1{text-shadow:none;font-family:utopia;color:#00FFFF;background:#3a68c4;font-weight:bold; font-size:10px;border:1px solid;opacity:1.0;cursor:pointer;cursor:hand;}
+	div.player1:hover{text-shadow:none;color:#809fff;background:#001133; font-size:10px;border:1px solid;opacity:1.0;}
+
+	div.player2_op{text-shadow:none;font-family:sans-serif;color:#55FF00;background:#006363; font-size:10px;border:1px solid;opacity:1.0;cursor:pointer;cursor:hand;}
+	div.player2{text-shadow:none;font-family:utopia;color:#55FF00;background:#006363;font-weight:bold; font-size:10px;border:1px solid;opacity:1.0;cursor:pointer;cursor:hand;}
+	div.player2:hover{text-shadow:none;color:#80ff9f;background:#113300; font-size:10px;border:1px solid;opacity:1.0;}
+
+	div.subscript{text-shadow:none;font-family:utopia;color:antiquewhite; font-size:10px;}
+	//div.left_sidebar{color:#FFFFFF;width:250px;height:250px;overflow:auto;}
+	//div.right_sidebar{text-align:center;;color:#CCCCCC;width:250px;height:250px;}
+	div.mybutton{text-align:center;font-size:24px;height:26px;border:0px solid;color:#EEEEEE;text-align:center;cursor:pointer;cursor:hand;}
+	div.mybutton:hover{font-size:26px;color:#FFFFFF;}
+	div.glasspane{opacity:0.8;background:#006363;color:#80ff9f;width:800px;height:600px;position:absolute;overflow:auto;top:50px;}
+	div.help{opacity:1.0;background:#006363;color:#80ff9f;width:400px;height:300px;position:absolute;overflow:auto;top:150px;}
+	a.helplink:link{color:#ffffff;text-decoration:none;}
+	a.helplink:visited{color:#ffffff;}
+	a.helplink:hover{color:#FFFFFF !important;}
+
+	a.bluelabel{color:#80d1ff;text-decoration:none;}
+	a.bluelabel:visited{color:#80d1ff;}
+	a.bluelabel:hover{color:#80d1ff !important;}
+
+
+</style>
+<!--
+	div.leftB{font-size:16pt;font-weight:normal;color:#00FFFF;font-family:utopia;}
+-->
+<script src="./static/js/jquery-1.4.4.js"></script>
+<script src="./static/js/jquery.mobile-1.4.4.js"></script>
+
+<script type="text/javascript" src="./static/tms/tuxmathscrabble.js"></script>
+<script type="text/javascript" src="./static/tms/util.js"></script>
+<script type="text/javascript" src="./static/tms/spot.js"></script>
+<script type="text/javascript" src="./static/tms/board.js"></script>
+<script type="text/javascript" src="./static/tms/tile.js"></script>
+<script type="text/javascript" src="./static/tms/actor.js"></script>
+<script type="text/javascript" src="./static/tms/player.js"></script>
+<script type="text/javascript" src="./static/tms/tmssolver.js"></script>
+<script type="text/javascript" src="./static/tms/validator.js"></script>
+<script type="text/javascript" src="./static/tms/timer.js"></script>
+<script type="text/javascript" src="./static/tms/maneuvers.js"></script>
+
+<script type="text/javascript">
+
+window.MODE=0;//0=RR,1=RH,2=HR,3=HH where R=Robot, H=Human
+window.AMSTUCK=0;
+window.CLONES=null;
+window.CONTAINER_SURF=null;
+window.MANEUVER_IN_PROGRESS=false;
+
+window.OSNAME="Unknown OS";
+if(navigator.appVersion.indexOf("Win")!=-1)window.OSNAME="Windows";
+if(navigator.appVersion.indexOf("Mac")!=-1)window.OSNAME="MacOS";
+if(navigator.appVersion.indexOf("X11")!=-1)window.OSNAME="UNIX";
+if(navigator.appVersion.indexOf("Linux")!=-1)window.OSNAME="Linux";
+console.log("OS="+window.OSNAME);
+
+//console.log(navigator);
+console.log(navigator.appName);
+window.USER_AGENT="Unknown Agent";
+if(navigator.appName.indexOf("Chrome")!=-1)window.USER_AGENT="Chrome";
+if(navigator.appName.indexOf("Safari")!=-1)window.USER_AGENT="Safari";
+if(navigator.appName.indexOf("Netscape")!=-1)window.USER_AGENT="Firefox";
+console.log("Agent="+window.USER_AGENT);
+
+window.DEBUG="";
+window.DEBUG_SOLVER="";
+window.T=eval("35");
+window.S=eval("35");
+window.NR=eval("13");
+window.NC=eval("17");
+window.NN=7;//NUMBERS
+window.NO=4;//OPERATORS
+window.NE=1;//EQUALS
+window.NUMBERS=[
+	{"name":"one","uchar":"1","ukey":"1.0","pts":"2"},{"name":"two","uchar":"2","ukey":"2.0","pts":"2"},{"name":"three","uchar":"3","ukey":"3.0","pts":"2"},
+	{"name":"four","uchar":"4","ukey":"4.0","pts":"3"},{"name":"five","uchar":"5","ukey":"5.0","pts":"3"},{"name":"six","uchar":"6","ukey":"6.0","pts":"3"},
+	{"name":"seven","uchar":"7","ukey":"7.0","pts":"4"},{"name":"eight","uchar":"8","ukey":"8.0","pts":"4"},{"name":"nine","uchar":"9","ukey":"9.0","pts":"4"},
+	{"name":"ten","uchar":"10","ukey":"10.0","pts":"5"},{"name":"eleven","uchar":"11","ukey":"11.0","pts":"5"},{"name":"twelve","uchar":"12","ukey":"12.0","pts":"5"},
+	{"name":"thirteen","uchar":"13","ukey":"13.0","pts":"6"},{"name":"fourteen","uchar":"14","ukey":"14.0","pts":"6"},{"name":"fifteen","uchar":"15","ukey":"15.0","pts":"6"},
+	{"name":"sixteen","uchar":"16","ukey":"16.0","pts":"7"},{"name":"seventeen","uchar":"17","ukey":"17.0","pts":"7"},{"name":"eighteen","uchar":"18","ukey":"18.0","pts":"7"},
+	{"name":"nineteen","uchar":"19","ukey":"19.0","pts":"8"},{"name":"twenty","uchar":"20","ukey":"20.0","pts":"8"}
+];
+window.OPERATORS=[
+	[{"name":"plus","uchar":"&#43","ukey":"+","pts":"5"}],
+	[{"name":"plus","uchar":"&#43","ukey":"+","pts":"5"},{"name":"minus","uchar":"&#45","ukey":"-","pts":"7"}],
+	[{"name":"plus","uchar":"&#43","ukey":"+","pts":"5"},{"name":"minus","uchar":"&#45","ukey":"-","pts":"7"},{"name":"times","uchar":"&#215","ukey":"*","pts":"9"}],
+	[{"name":"plus","uchar":"&#43","ukey":"+","pts":"5"},{"name":"minus","uchar":"&#45","ukey":"-","pts":"7"},{"name":"times","uchar":"&#215","ukey":"*","pts":"9"},{"name":"divide","uchar":"&#247","ukey":"/","pts":"12"}],
+];
+window.EQUAL="&#61";
+window.EQUAL_PTS="2";
+
+window.PLAYERS=null;
+
+window.onresize=function(e){
+	window.PLAYERS[0].actor.reloc();
+	window.PLAYERS[1].actor.reloc();
+	//document.getElementById("main_table").style.height=(document.getElementById("main").getBoundingClientRect().height-30)+"px";
+	//alert(document.getElementById("main").getBoundingClientRect().height);
+	//also can select different bg_img
+
+	try{
+
+		bg=document.getElementById("background_div");
+		bg.style.height=window.innerHeight+"px";
+
+		r=bg.getBoundingClientRect();
+
+		d1=document.getElementById("WidthHeightInfo");
+		d1.innerHTML="<span>W,H:  "+window.innerWidth+", "+window.innerHeight+"<br>";
+		d1.innerHTML+=""+r.width+","+r.height+"</span>";
+
+		document.getElementById("myfooter").style.verticalAlign="bottom";
+
+	}catch(e){}
+
+}
+window.THE_TMS_INSTANCE=null;
+window.PLAYER_IDX=1;
+
+level="IV";
+LEVELS={"I":1,"II":2,"III":3,"IV":4};
+window.LEVEL=LEVELS[level];
+
+
+window.MAX_NUMS=[10,12,15,20];
+window.TIMER=new Timer();
+window.SOLVER=1;
+window.SAMPLE_THRESHOLD=parseInt("200");
+window.FORCE_OPERATORS=parseFloat("0.2");
+window.NUM_SHUFFLE=parseInt("15");
+window.SUBSCRIPT_TOP="-11px";
+window.SUBSCRIPT_LEFT="5px";
+window.PLAYER1="robot";//"{{player1}}";
+window.PLAYER2="robot";//"{{player2}}";
+window.LAST_SPOT_ID=null;
+x0s="375,410".split(",");
+y0s="75,550".split(",");
+
+window.ACTOR_X0S=new Array();
+for(var i=0;i<x0s.length;i++)ACTOR_X0S.push(parseInt(x0s[i]));
+window.ACTOR_Y0S=new Array();
+for(var i=0;i<y0s.length;i++)ACTOR_Y0S.push(parseInt(y0s[i]));
+
+window.THRESHOLD=parseInt("150");
+window.TUXFACTOR=parseInt("4");
+window.CREDITS=parseInt("1800");
+window.CONGRATULATIONS="Congratulations";
+window.ASSIGNMENT_ID=parseInt("3");
+
+//window.USER_AGENT="Firefox";
+
+window.CL=false;
+//console.log("{{user_agent}}");
+if(window.CL)console.log(window.ACTOR_X0S[0]);
+//if(window.CL)console.log("{{agent}}");
+
+window.get_points=function(str){
+	for(var nidx=0;nidx<window.NUMBERS.length;nidx++){
+		if(window.NUMBERS[nidx]['ukey']==str){
+			log("get_points: "+str+" "+window.NUMBERS[nidx]['pts']);
+			return parseInt(window.NUMBERS[nidx]['pts']);
+		}
+	}
+	for(var nidx=0;nidx<window.OPERATORS[3].length;nidx++){
+		if(window.OPERATORS[3][nidx]['ukey']==str){
+			log("get_points: "+str+" "+window.OPERATORS[3][nidx]['pts']);
+			return parseInt(window.OPERATORS[3][nidx]['pts']);
+		}
+	}
+	if(str=="="){
+		log("get_points: "+str+" "+window.EQUAL_PTS);
+		return parseInt(window.EQUAL_PTS);
+	}
+	return 0;
+}
+
+$(document).ready(function(){
+
+////BANNER:///////
+	document.getElementById("banner").innerHTML="TuxMathScrabble";
+
+////TMS::TMS()///////
+	window.THE_TMS_INSTANCE=new TuxMathScrabble();
+
+////ALLOCATE Trays and Board ////////////
+	for(var idx=0;idx<2;idx++){
+		window.THE_TMS_INSTANCE.trays[idx].allocate_spots(idx+1);
+	}
+	window.THE_TMS_INSTANCE.board.allocate_spots(0);
+
+////New toolbar:///////
+	var tb;
+	tb=document.createElement("table");
+	tr=tb.insertRow(-1);
+	tc=tr.insertCell(-1);
+	menuB=document.createElement("input");
+	menuB.type="button";
+	menuB.id="menuB";
+	menuB.title="Click to display/hide settings menu";
+	menuB.className="ui-btn ui-btn-inline ui-mini ui-corner-all";
+	menuB.setAttribute("data-icon","gear");
+	menuB.setAttribute("data-mini","true");
+	menuB.setAttribute("data-iconpos","notext");
+	tc.appendChild(menuB);
+
+	tc=tr.insertCell(-1);
+	tc.style.align="left";
+	scoresB=document.createElement("input");
+	scoresB.type="button";
+	scoresB.id="scoresB";
+	scoresB.title="Click to display/hide scores panel";
+	scoresB.className="ui-btn ui-btn-inline ui-mini ui-corner-all";
+	scoresB.setAttribute("data-icon","heart");
+	scoresB.setAttribute("data-mini","true");
+	scoresB.setAttribute("data-iconpos","notext");
+	tc.appendChild(scoresB);
+
+	tc=tr.insertCell(-1);
+	tc.style.align="left";
+	modeB=document.createElement("input");
+	modeB.type="button";
+	modeB.id="modeB";
+	modeB.title="Cycle through 4 player modes RR,RH,HR,HH";
+	modeB.className="ui-btn ui-btn-inline ui-mini ui-corner-all";
+	modeB.setAttribute("data-icon","star");
+	modeB.setAttribute("data-mini","true");
+	modeB.setAttribute("data-iconpos","notext");
+	tc.appendChild(modeB);
+	dummy=tr.insertCell(-1);
+	dummy.style.width="100%";
+
+
+	tr=tb.insertRow(-1);
+	tc=tr.insertCell(-1);
+	tc.colSpan="10";
+
+	var tms_menu=document.createElement("div");
+	tms_menu.id="tms_menu";
+	//tms_menu.style.width="200px";
+	tms_menu.style.opacity=1.0;
+	tc.appendChild(tms_menu);
+
+	var scores_menu=document.createElement("div");
+	scores_menu.id="scores_menu";
+	//scores_menu.style.width="200px";
+	scores_menu.style.opacity=0.5;
+	tc.appendChild(scores_menu);
+
+	var collect_button_div=document.createElement("div");
+	collect_button_div.id="collect_button_div";
+	collect_button_div.style.visibility="hidden";
+	tc.appendChild(collect_button_div);
+
+
+
+	document.getElementById("tb_div").appendChild(tb);
+
+	$("#tms_menu").hide();
+
+	$("#menuB").click(function(){
+		$("#tms_menu").animate({
+			height:'toggle'
+		},400,function(){});
+	});
+
+	$("#scoresB").click(function(){
+		$("#scores_menu").animate({
+			height:'toggle'
+		},400,function(){});
+	});
+
+	$("#modeB").click(function(){
+
+		window.THE_TMS_INSTANCE.stop();//only sets window.RUNNING=false
+
+		window.MODE+=1;
+		if(window.MODE>3)window.MODE=0;
+
+		if(false){;}
+		else if(window.MODE==0){
+			window.PLAYER1="robot";
+			window.PLAYER2="robot";
+			window.THE_TMS_INSTANCE.players[0].robot=true;
+			window.THE_TMS_INSTANCE.players[1].robot=true;
+			window.THE_TMS_INSTANCE.players[0].player_name="robot";
+			window.THE_TMS_INSTANCE.players[1].player_name="robot";
+			window.THE_TMS_INSTANCE.start();
+		}
+		else if(window.MODE==1){
+			window.PLAYER1="robot";
+			window.PLAYER2="guest";
+			window.THE_TMS_INSTANCE.players[0].robot=true;
+			window.THE_TMS_INSTANCE.players[1].robot=false;
+			window.THE_TMS_INSTANCE.players[0].player_name="robot";
+			window.THE_TMS_INSTANCE.players[1].player_name="guest";
+		}
+		else if(window.MODE==2){
+			window.PLAYER1="guest";
+			window.PLAYER2="robot";
+			window.THE_TMS_INSTANCE.players[0].robot=false;
+			window.THE_TMS_INSTANCE.players[1].robot=true;
+			window.THE_TMS_INSTANCE.players[0].player_name="guest";
+			window.THE_TMS_INSTANCE.players[1].player_name="robot";
+		}
+		else if(window.MODE==3){
+			window.PLAYER1="guest";
+			window.PLAYER2="guest";
+			window.THE_TMS_INSTANCE.players[0].robot=false;
+			window.THE_TMS_INSTANCE.players[1].robot=false;
+			window.THE_TMS_INSTANCE.players[0].player_name="guest";
+			window.THE_TMS_INSTANCE.players[1].player_name="guest";
+		}
+
+		window.THE_TMS_INSTANCE.resetCB();//visibilities get set here
+//		alert("reset called");
+	});
+
+//// GUI //////////////////
+
+	window.THE_TMS_INSTANCE.populate_scores_menu();
+
+////Player Buttons:///////
+
+	window.THE_TMS_INSTANCE.make_player_buttons();
+
+////Populate tms_menu:///////
+
+	labels=['Help','Settings','About','Algorithm','Exit'];
+	icons=['info','gear','info','grid','back',];
+	tooltips=[
+		'Help','Settings','About','Show algorithm grid','Go back without credits',
+	];
+	CBs=[helpCB,settingsCB,aboutCB,debug_solverCB,backCB,];
+	ids=['helpB','settingsB','aboutB','debug_solverB','backB',];
+
+	d=document.getElementById("tms_menu")
+	d.className="ui-btn ui-btn-inline ui-mini ui-corner-all";
+	d.style.background="#3ac468";
+
+	for(var idx=0;idx<icons.length;idx++){
+		pageB=document.createElement("input");
+		pageB.type="button";
+		pageB.id=ids[idx];
+		pageB.className="ui-btn ui-btn-inline ui-mini ui-corner-all";
+		pageB.setAttribute("data-icon",icons[idx]);
+		pageB.setAttribute("data-mini","true");
+		pageB.value=labels[idx];
+		pageB.text=labels[idx];
+		//pageB.setAttribute("data-iconpos","notext");
+		pageB.addEventListener("click",CBs[idx],false);
+		d.appendChild(pageB);
+	}
+
+////CollectB, Scores & CurrentSettings:///////
+
+	pageB=document.createElement("input");
+	pageB.type="button";
+	pageB.id='finishB';
+	pageB.value=window.CREDITS;
+	pageB.text=window.CREDITS;
+	pageB.className="ui-btn ui-btn-inline ui-mini ui-corner-all";
+	pageB.setAttribute("data-icon","star");
+	pageB.setAttribute("data-mini","true");
+
+	d=document.getElementById("collect_button_div");
+	d.innerHTML="";
+	d.className="ui-btn ui-btn-inline ui-mini ui-corner-all";
+	d.tooltip="Congratulations! Click to collect credits";
+	d.style.background="gold";
+	d.style.opacity=0.7;
+	d.disabled=true;
+	d.appendChild(pageB);
+
+
+////force footer to bottom
+	document.getElementById("myfooter").style.verticalAlign="bottom";
+
+////RESET() ////////////////////////////////
+
+	window.THE_TMS_INSTANCE.resetCB();
+
+	$('#main').trigger('create');
+
+	if(window.CL)console.log(document.getElementById("main").getBoundingClientRect().height);
+	//document.getElementById("main_table").style.height=(document.getElementById("main").getBoundingClientRect().height)+"px";
+
+////LAUNCH SCREENSAVER MODE
+	window.THE_TMS_INSTANCE.start();
+
+});
+</script>
+</head>
+
+<body onload="init();">
+
+<div data-role="page" id="main" style="">
+
+<center>
+
+	<div id="background_div" class="bg" style="background-image:url('./static/tms/Backgrounds/Wave-1500x844.jpg');background-size:100% 100%;background-position:center;background-repeat:no-repeat;">
+
+	<form id="tms_form" action="" method="post" >
+
+
+
+
+		<table id="main_table" style="opacity:1.0;width:100%;">
+
+			<tr><td colSpan="10">
+				<div data-role="header" style="opacity:1.0;text-shadow:none;font-family:Mickey;font-size:40px;background:#3ac468;color:#FFEE00;" align="center" id="banner"></div>
+			</td></tr>
+
+			<tr>
+				<td align="left" style="width:200px;vertical-align:top;">
+
+					<div  align="left" id="tb_div"></div>
+
+
+				</td>
+
+				<td align="center" >
+
+					<div id="main_div" align="center" class="" style="vertical-align:center;"></div>
+
+				</td>
+
+				<td style="width:200px;" align="center">
+					<div id="right_sidebar" style="text-align:center;"></div>
+				</td>
+
+			</tr>
+
+
+		</table>
+
+		<div  data-role="footer" id="myfooter" align="center" style="text-shadow:none;color:white;opacity:0.6;background:#3a68c4;">
+			<a href="http://asymptopia.github.io/" target="_blank">asymptopia.github.io</a>
+		</div>
+
+	</div>
+
+
+	</form>
+
+	</div>
+
+
+</center>
+
+<!--INSTRUCTIONS-OVERLAY-->
+<div data-role="page" data-dialog="true" id="instructions_overlay">
+
+  <div data-role="header">
+    <h1>Instructions</h1>
+  </div>
+
+	<center>
+    <a href="http://www.asymptopia.org" target="_blank">
+		<div class="ui-corner-all" style="background:#1d1d1d;">
+    <img src="./static/tms/images/aorg-logo-2015-202x75-rv.png" align="center"/>
+	</div>
+	</a>
+	</center>
+
+  <div data-role="main" class="ui-content">
+
+	 <center>
+	 <h3>This crude help will be upgraded soon!</h3>
+	 </center>
+	 <ul>
+	 	<li> You play the role of 'Little Tux'
+		<li> Currently 'Big Tux' is configured to move first
+		<li> You must push Big Tux's submit button to cause him to move
+		<li> The buttons are dynamic, appearing for the player whose turn it is
+		<li> So, first thing is push Tux's submit button and see his opening move
+		<li> Now the controls switch down to Little Tux
+		<li> Drag tiles to make an equation (must contain equal sign)
+		<li> Use the 'x' button to return your tiles to your tray
+		<li> Use the recycle button to get new tiles and skip turn
+		<li> Use submit button (right arrow) when satisfied with your move
+	 </ul>
+
+	 <center>
+	 <h3>Settings</h3>
+	 </center>
+
+	 <ul>
+	 	<li> There are four parameters to control
+	 	<li> Level (I-IV) affects number ranges and operators
+		<li> Level 1 = Lower numbered tiles and only add/subtraction
+		<li> Level 4 = Numbers up to 19, multiplication and division
+		<li> Goal: First, this new version of TuxMathScrabble was developed for integration into a new product that
+			will be available soon, and many of the features of the new product remain in the version served from
+			Asymptopia Software's main website.  Goal and Credits are two concepts from the new system and not really
+			applicable here.  However, the Goal is the number of points you must reach in order to unlock the credits (gold button on left).
+		<li> TuxFactor (1-4) This controls the complexity of Tux's moves.  TuxFactor=4 is most complex.
+		<li> Credits: This is the points threshold at which credits become unlocked for transfer.  This concept only applies to the
+			new (not yet released) product.
+	</ul>
+
+  </div>
+
+<!--
+	<center>
+    <a href="http://www.asymptopia.org" target="_blank">
+		<div style="background:#3a68c4;">
+			<img src="./static/images/autoteach-logo-tiny.png"/>
+		</div>
+	</a>
+	</center>
+ -->
+  <div data-role="footer" style="text-align:center;">
+		<h1>TuxMathScrabble</h1>
+  </div>
+</div>
+
+
+
+<!--SETTINGS-OVERLAY-->
+<div data-role="page" data-dialog="true" id="settings_overlay">
+  <div data-role="header">
+    <h1>Settings</h1>
+  </div>
+
+    <center>
+    <a href="http://www.asymptopia.org" target="_blank">
+<div class="ui-corner-all" style="background:#1d1d1d;">
+    <img src="./static/tms/images/aorg-logo-2015-202x75-rv.png" align="center"/>
+	</div>    </a>
+    </center>
+
+  <div data-role="main" class="ui-content" id="new_settings_div" style="width:100%;text-align:center;">
+	<script>make_settings()</script>
+  </div>
+
+	<center>
+    <a href="http://www.asymptopia.org" target="_blank">
+		<div style="background:#3a68c4;">
+<!--			<img src="http://www.autoteach.net/static/images/autoteach-logo-tiny.png"/>-->
+		</div>
+	</a>
+	</center>
+  <div data-role="footer" style="text-align:center;">
+		<h1>Settings</h1>
+  </div>
+</div>
+
+<!--ABOUT-OVERLAY-->
+<div data-role="page" data-dialog="true" id="about_overlay">
+  <div data-role="header">
+    <h1>TuxMathScrabble</h1>
+  </div>
+
+	<center>
+    <a href="http://www.asymptopia.org" target="_blank">
+<div class="ui-corner-all" style="background:#1d1d1d;">
+    <img src="./static/tms/images/aorg-logo-2015-202x75-rv.png" align="center"/>
+	</div>	</a>
+	</center>
+
+  <div data-role="main" class="ui-content">
+		<center>For Millie and Jordan<br> and <br>* Kids * Everywhere *<br><br>by<br>Charles B. Coss&eacute<br>November 2014</center>
+  </div>
+	<center>
+    <a href="http://www.asymptopia.org" target="_blank">
+		<div style="background:#3a68c4;">
+<!--			<img src="http://www.autoteach.net/static/images/autoteach-logo-tiny.png"/>-->
+		</div>
+	</a>
+	</center>
+  <div data-role="footer" style="text-align:center;">
+		<h1>TuxMathScrabble</h1>
+  </div>
+</div>
+
+
+<!--ALGORITHM-OVERLAY-->
+<div data-role="page" data-dialog="true" id="debug_overlay">
+  <div data-role="header">
+    <h1>Algorithm Grid</h1>
+  </div>
+
+	<center>
+    <a href="http://www.asymptopia.org" target="_blank">
+<!--		<img src="http://www.asymptopia.org/static/images/aorg-logo-2015-270x100.png"/>-->
+	</a>
+	</center>
+
+  <div data-role="main" class="ui-content" id="new_debug_div">
+  </div>
+
+	<center>
+    <a href="http://www.asymptopia.org" target="_blank">
+		<div style="background:#3a68c4;">
+<!--			<img src="http://www.autoteach.net/static/images/autoteach-logo-tiny.png"/>-->
+		</div>
+	</a>
+	</center>
+  <div data-role="footer" style="text-align:center;">
+		<h1>Algorithm Grid</h1>
+  </div>
+</div>
+
+
+
+
+</div>
+
+</body>
+
+</html>

@@ -1,0 +1,294 @@
+/**********************************************************
+
+    Organization    :Asymptopia Software | Software@theLimit
+
+    Website         :www.asymptopia.org
+
+    Author          :Charles B. Cosse
+
+    Email           :ccosse@asymptopia.org
+
+    Copyright       :(C) 2006-2014 Asymptopia Software
+
+    License         :All Rights Reserved
+
+***********************************************************/
+var Localizer=function(board){
+	var me={};
+	me.board=board;
+	me.map=null;
+	me.counts=null;
+	
+	me.localize=function(submission){
+		log(JSON.stringify(submission));
+		map=me.board.get_map();
+		counts=me.board.counts;
+		me.map=map;
+		me.counts=counts;
+		//log(JSON.stringify(counts));
+		
+		//check if proposed wc values on board:
+		wc_list=new Array();
+		for(var idx=0;idx<submission.length;idx++){
+			if(submission[idx].search('WC:')>-1){
+				val=submission[idx].slice(3);
+				try{
+					log(val);
+					if(counts[val]['count']==0){
+						//log("no "+val+" on board");
+						return null;
+					}
+					else{
+						log("FOUND "+val+" on board");
+					}
+					val=submission[idx].slice(3);
+					wc_list.push([val,idx]);
+				}
+				catch(e){
+					log(e);
+					//log("submission="+JSON.stringify(submission));
+					//log("val="+val);
+					//log(JSON.stringify(counts));
+				}
+			}
+		}
+		
+		//check if board can satisfy wc_values' distance and neighbor requirements: (and under what conditions, i.e. row/col?) 
+		ok_row=0;
+		ok_col=0;
+		if(me.board.num_commited==0){
+			ok_row=1;
+			ok_col=1;
+		}
+		if( wc_list.length < window.MAX_REPLACEMENTS[window.LEVEL-1] ){
+			ok_row=1;
+			ok_col=1;
+		}
+		for(var idx=0;idx<wc_list.length-1;idx++){//NEED: CHeck if should remove "-1"???
+			dist=wc_list[idx+1][1]-wc_list[idx][1];
+			//does this pair exist on board with this dist separation?
+			for(var idx0=0;idx0<counts[wc_list[idx][0]]['mn'].length;idx0++){
+				for(var idx1=0;idx1<counts[wc_list[idx+1][0]]['mn'].length;idx1++){
+					dm=counts[wc_list[idx+1][0]]['mn'][idx1][0]-counts[wc_list[idx][0]]['mn'][idx0][0];
+					dn=counts[wc_list[idx+1][0]]['mn'][idx1][1]-counts[wc_list[idx][0]]['mn'][idx0][1];
+					if(dm==dist)ok_col=1;
+					if(dn==dist)ok_row=1;
+				}
+			}
+		}
+		if(ok_row || ok_col){;}//pass
+		else{return null;}
+		
+		//flip coin to decide whether to try row or col first:
+		rand=parseInt(Math.floor(Math.random()*2));
+		if(rand==0){
+			rlist=me.try_row(submission);
+			if(rlist)return rlist;
+			rlist=me.try_col(submission);
+			if(rlist)return rlist;
+		}
+		else{
+			rlist=me.try_col(submission);
+			if(rlist)return rlist;
+			rlist=me.try_row(submission);
+			if(rlist)return rlist;
+		}
+		log("FAILED 2 LOCALIZE");
+		return null;
+	}
+	
+	me.try_row=function(submission){
+		//log("try_row");
+		
+		slim=submission.length;
+		nlim=me.board.N-submission.length+1;
+		
+		MMIN=0;
+		if(me.board.num_commited==0)MMIN=parseInt(me.board.M/2);
+		
+		NMIN=0
+		if(me.board.num_commited==0)
+			NMIN=parseInt(me.board.N/2-submission.length/2);
+		if(NMIN<0)
+			NMIN=0;
+		
+		for(var midx=MMIN;midx<me.board.M;midx++){
+			for(var nidx=NMIN;nidx<nlim;nidx++){
+				ok=1;
+				for(var sidx=0;sidx<slim;sidx++){
+					//log(midx+" "+nidx);
+					if(submission[sidx].search('WC:')>-1){
+						if(me.map[midx][nidx+sidx]==submission[sidx].slice(3)){
+							dummy=0;
+							//print submission,'we have match:',submission[sidx],' at m,n = ',m,n+sidx
+						}
+						else ok=0;
+					}
+					else if(me.map[midx][nidx+sidx]==null)dummy=0;
+					else{
+						//print 'ROW: setting->0 b/c board ',m,n+sidx,' !=\'\' ',me.map[m][n+sidx],submission[sidx][:3]
+						ok=0;
+					}
+				}		
+				if(ok==1){//head @(m,n)
+					rlist=new Array();
+					for(var idx=0;idx<slim;idx++){
+						triple=[submission[idx],midx,nidx+idx];
+						//if tripple[0][:3]=='WC:':dummy=0  <-remove these after check;keep "WC:" in the value
+						//else:rlist.append(tripple)
+						rlist.push(triple);
+					}
+					
+					rval=me.check_neighborhood(rlist)
+					if(rval==1){
+						//now remove "WC:"s
+						rlist2=new Array();
+						for(var idx=0;idx<rlist.length;idx++){
+							if(rlist[idx][0].search("WC:")>-1)continue;
+							rlist2.push(rlist[idx]);
+						}
+						return rlist2;
+					}
+				}
+			}
+		}
+		return(null)
+		
+	}
+	me.try_col=function(submission){
+		//log('try_col');
+		slim=submission.length;
+		mlim=me.board.M-submission.length+1;
+		
+		MMIN=0;
+		if(me.board.num_commited==0)MMIN=parseInt(me.board.M/2-submission.length/2);
+		if(MMIN<0)MMIN=0;
+		
+		NMIN=0;
+		if(me.board.num_commited==0)NMIN=parseInt(me.board.N/2);
+		
+		for(var nidx=NMIN;nidx<me.board.N;nidx++){
+			for(var midx=MMIN;midx<mlim;midx++){
+				ok=1;
+				for(var sidx=0;sidx<slim;sidx++){
+					if(submission[sidx].search('WC:')>-1){
+						if(me.map[midx+sidx][nidx]==submission[sidx].slice(3)){
+							//print submission,'we have match:',submission[sidx],' at m,n = ',m+sidx,n
+							dummy=0;
+						}
+						else ok=0;
+					}	
+					else if(me.map[midx+sidx][nidx]==null)dummy=0;
+					else{
+						//print 'COL: setting->0 b/c board ',m+sidx,n,' !=\'\' ',board_map[m+sidx][n],submission[sidx][:3]
+						ok=0;
+					}
+				}
+				if(ok==1){//head @(m,n)
+					rlist=new Array();
+					for(var idx=0;idx<slim;idx++){
+						triple=[submission[idx],midx+idx,nidx];
+						//if tripple[0][:3]=='WC:':dummy=0
+						//else:rlist.append(tripple)
+						rlist.push(triple);
+					}
+					
+					rval=me.check_neighborhood(rlist);
+					if(rval==1){
+						//now remove "WC:"s
+						rlist2=new Array();
+						for(var idx=0;idx<rlist.length;idx++){
+							if(rlist[idx][0].search("WC:")>-1)continue;
+							rlist2.push(rlist[idx]);
+						}
+						return(rlist2);
+					}
+				}
+			}
+		}		
+		return(null)
+	}
+
+	me.check_neighborhood=function(rlist){
+		ok=1;
+		var iscol,col,row;
+		slen=rlist.length;
+		head=[rlist[0][1],rlist[0][2]];
+		tail=[rlist[slen-1][1],rlist[slen-1][2]];
+		if(rlist[0][2]==rlist[1][2]){
+			iscol=true;
+			col=rlist[0][2];
+		}
+		else{
+			iscol=false;
+			row=rlist[0][1];
+		}
+		if(iscol){
+			//check above:
+			if(head[0]==0){;}
+			else if(me.map[head[0]-1][col]!=null){ok=-1;return ok;}
+			else{;}
+			
+			//check below:
+			if(tail[0]==me.board.M-1){;}
+			else if(me.map[tail[0]+1][col]!=null){ok=-2;return ok;}
+			else{;}
+			
+			//check left:
+			if(col==0){;}
+			else{
+				//for ridx in range(head[0],tail[0]):
+				for(var qidx=0;qidx<rlist.length;qidx++){
+					if(rlist[qidx][0].search('WC:')>-1){;}
+					else if(me.map[rlist[qidx][1]][col-1]!=null){ok=-3;return ok;}
+				}
+			}
+			
+			//check right:
+			if(col==me.board.N-1){;}
+			else{
+				//for ridx in range(head[0],tail[0]):
+				for(var qidx=0;qidx<rlist.length;qidx++){
+					if(rlist[qidx][0].search('WC:')>-1){;}
+					else if(me.map[rlist[qidx][1]][col+1]!=null){ok=-4;return ok;}
+				}
+			}
+		}
+		else{//submission is a row
+			
+			//check left:
+			if(head[1]==0){;}
+			else if(me.map[row][head[1]-1]!=null){ok=-5;return ok;}
+			else{;}
+			
+			//check right:
+			if(tail[1]==me.board.N-1){;}
+			else if(me.map[row][tail[1]+1]!=null){ok=-6;return ok;}
+			else{;}
+			
+			//check above:
+			if(row==0){;}
+			else{
+				//for cidx in range(head[1],tail[1]):
+				for(var qidx=0;qidx<rlist.length;qidx++){
+					if(rlist[qidx][0].search('WC:')>-1){;}
+					else if(me.map[row-1][rlist[qidx][2]]!=null){ok=-7;return ok;}
+				}
+			}
+			
+			//check below:
+			if(head[0]==me.board.M-1){;}
+			else{
+				//for cidx in range(head[1],tail[1]):
+				for(var qidx=0;qidx<rlist.length;qidx++){
+					if(rlist[qidx][0].search('WC:')>-1){;}
+					else if(me.map[row+1][rlist[qidx][2]]!=null){ok=-8;return ok;}
+				}
+			}
+		}		
+		return ok;
+	}
+	
+	return me;
+
+};
