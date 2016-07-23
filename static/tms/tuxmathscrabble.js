@@ -21,14 +21,14 @@ var TuxMathScrabble=function(){
 	var actor_names=["Tux2D","LittleTux2D"];
 	var actor_x0s=window.ACTOR_X0S;
 	var actor_y0s=window.ACTOR_Y0S;
-	
+
 	for(var idx=0;idx<2;idx++){
-		
+
 		trays.push(new Board(idx+1,window.S,1,window.NN+window.NO+window.NE));
-		
+
 		var robot=false;
 		var player_name="robot";
-		
+
 		if(idx==0){
 			if(window.PLAYER1=="robot")robot=true;
 			else player_name=window.PLAYER1;
@@ -37,24 +37,24 @@ var TuxMathScrabble=function(){
 			if(window.PLAYER2=="robot")robot=true;
 			else player_name=window.PLAYER2;
 		}
-		
+
 		players.push(new Player(1,actor_x0s[idx],actor_y0s[idx],actor_names[idx],trays[idx],robot,player_name));
-	
+
 	}
 	board=new Board(0,window.S,window.NR,window.NC);
-	
+
 	var md=document.getElementById("main_div");
 	var bd=document.getElementById("background_div");
-	
+
 	md.appendChild(trays[0].container_table);//3x w/c[1].style.align=center
-	
+
 	bd.appendChild(players[0].actor.div);
-	
+
 	md.appendChild(board.table);
-	
+
 	md.appendChild(trays[1].container_table);
 	bd.appendChild(players[1].actor.div);
-	
+
 	me.queue=[];
 	me.qid=0;
 	me.board=board;
@@ -62,60 +62,60 @@ var TuxMathScrabble=function(){
 	me.players=players;
 	window.PLAYERS=players;
 	me.submission=submission;
-	
+
 	//me.soundEfx=new Audio("/static/tms/secosmic_lo.wav");
 	//me.soundEfx.play();
-	
+
 	me.solver=new TMSSolver(me.board);
-	
+
 	me.validator=new Validator(me.board);
-	
+
 	me.finish=function(){
 		//alert(window.CONGRATULATIONS);
 		post_data_object={"action":"collect","plugin":"Tux Math Scrabble","assignment_id":window.ASSIGNMENT_ID,"credits":window.CREDITS};
 		f=document.forms["tms_form"];
-		
+
 		pyld=document.createElement("input");
 		pyld.id="pyld";
 		pyld.name="pyld";
 		pyld.type="hidden";
 		pyld.value=JSON.stringify(post_data_object);
-		
+
 		f.appendChild(pyld);
 		rval=confirm(window.CONGRATULATIONS+"! Press OK to collect credits or Cancel to continue playing (disabled in this instance)");
 		rval=false;
 		if(rval)
 			f.submit();
 		else{;}
-	
+
 	}
-	
+
 	me.throwCB=function(e){
-		
+
 		log("throwing back submission of length: "+me.submission.length);
-		
+
 		for(var idx=0;idx<me.submission.length;idx++){
 			try{
-				
+
 				s=me.submission[idx];
-				
+
 				log("1 throw back: "+s['surf_id']);
 				log("2 throw back: "+JSON.parse(s['surf_id'])['ukey']);
 				document.getElementById(s['last_spot_id']).appendChild(document.getElementById(s['surf_id']));
-				
+
 				board_num=JSON.parse(s['last_spot_id'])['board_num'];//window.PLAYER_IDX+1;//NEED:lock elsewhere during opponnent's turn
 				me.trays[board_num-1].set_occupied(s['last_spot_id']);
-				
-				
+
+
 			}
 			catch(e){log("throwCB: "+e);}
 		}
-		
+
 		if(window.PLAYER_IDX==0)
 			me.trays[0].set_all_occupied();
 		else if(window.PLAYER_IDX==1)
 			me.trays[1].set_all_occupied();
-		
+
 		me.submission=new Array();
 	}
 	me.commitCB=function(ev){
@@ -126,7 +126,7 @@ var TuxMathScrabble=function(){
 			rval=me.validator.validate_submission(me.submission);
 		}
 		catch(err){log("validation error: "+err);me.throwCB();}
-		
+
 		if(!rval){
 			log("validator says NO");
 			me.throwCB(null);
@@ -142,16 +142,16 @@ var TuxMathScrabble=function(){
 			me.add_anim("GoStageR");
 			me.add_anim("Default");
 			//me.add_anim("Taunt");
-			
+
 			me.players[window.PLAYER_IDX].score+=me.validator.score;
 			var last_spot_ids=me.board.commit_submission(me.submission);
 			for(var idx=0;idx<last_spot_ids.length;idx++){
-				
+
 				//log("last_spot_ids="+JSON.stringify(last_spot_ids));
 				try{
 					plyridx=parseInt(JSON.parse(last_spot_ids[idx])['board_num']-1);
 					me.trays[plyridx].untake(last_spot_ids[idx]);
-				
+
 				}//this would allow p1,p2 to submit using ea others' tiles;alteernative=window.PLAYER_IDX ... then need catch
 				catch(err){log("untake error: "+err);}
 			}
@@ -165,7 +165,7 @@ var TuxMathScrabble=function(){
 				me.trays[0].draw_tiles(1);
 			else
 				me.trays[1].draw_tiles(2);
-			
+
 			me.increment_player_idx();
 
 		}
@@ -175,35 +175,35 @@ var TuxMathScrabble=function(){
 		log_reset();
 	}
 	me.resetCB=function(e){
-		
+
 		window.MANEUVER_IN_PROGRESS=false;
-		
+
 		me.queue=[];
-		
+
 		window.AMSTUCK=0;
 		document.getElementById('finishB').disabled=true;
 		document.getElementById('collect_button_div').style.visibility="hidden";
-		
+
 		if(window.CL)console.log("resetCB");
 		log_reset();
-		
+
 		me.board.reset();
-		
+
 		me.exchangeCB(null);
 		window.PLAYER_IDX=0;
 		for(var pidx=0;pidx<2;pidx++){
 			window.PLAYERS[pidx].score=0;
 			window.PLAYERS[pidx].actor.reloc();
 		}
-		
+
 		me.render_scores();
-		
+
 		me.set_indicator();
-		
+
 		window.MANEUVER_IN_PROGRESS=false;
-		
+
 		$("#bg").trigger("create")
-		
+
 	}
 	me.drawCB=function(e){
 		log("drawCB");
@@ -212,7 +212,7 @@ var TuxMathScrabble=function(){
 		}
 	}
 	me.exchangeCB=function(e){
-		
+
 		for(var idx=0;idx<2;idx++){
 			me.trays[idx].dump_tiles();
 		}
@@ -232,16 +232,16 @@ var TuxMathScrabble=function(){
 		me.set_indicator();
 	}
 	me.start=function(){
-		
+
 		me.board.show_occupied();
-		
+
 		me.board.fade_off();
-		
+
 		//show demo aviso primero
 		var xc=document.getElementById("background_div").getBoundingClientRect().width/2.;
 		var yc=document.getElementById("background_div").getBoundingClientRect().height/2.;
 		var msg=['D','e','m','o',' ','M','o','d','e',];
-		
+
 		var surfs=new Array();
 		var clones=new Array();
 		window.CLONES=clones;
@@ -249,41 +249,41 @@ var TuxMathScrabble=function(){
 		container_surf.style.align="center";
 		container_surf.style.visibility="visible";
 		window.CONTAINER_SURF=container_surf;
-		
+
 		var clone_container_surf=document.createElement("div");
 		clone_container_surf.style.align="center";
 		clone_container_surf.style.visibility="visible";
-		
+
 		var surfs_table=document.createElement("table");
 		sr=surfs_table.insertRow(-1);
-		
+
 		for(var midx=0;midx<msg.length;midx++){
 			surf=document.createElement("div");
 			//surf.style.background="green";
 			surf.style.opacity=0.;
 			surf.innerHTML="<span style='text-shadow:none;font-family:Mickey;font-size:40pt;color:yellow;'>"+msg[midx]+"</span>";
 			sr.insertCell(-1).appendChild(surf);
-			
+
 			clone=document.createElement("div");
 			clone.innerHTML=surf.innerHTML;
 			clone.style.opacity=0.0;
-			
+
 			clones.push(clone);
 			surfs.push(surf);
-			
+
 		}
 		container_surf.appendChild(surfs_table);
 		container_surf.id="container_surf";
-		
+
 		w_cs=container_surf.getBoundingClientRect().width;
 		h_cs=container_surf.getBoundingClientRect().height;
-		
+
 		container_surf.style.position="absolute";
 		//container_surf.style.background="red";
 		container_surf.style.left=xc-300;
 		container_surf.style.top=yc-100;
 		document.getElementById("main_div").appendChild(container_surf);
-		
+
 		xr=surfs_table.insertRow(-1);
 		xc=xr.insertCell(-1);
 		xc.colSpan="10";
@@ -299,27 +299,27 @@ var TuxMathScrabble=function(){
 		xd.innerHTML+="<center>utilizar star-bot&oacute;n para changuse estrella bot&oacute;n para cambiar los modos modese</center>";
 		xd.innerHTML+="<center>benutzen Sterne-Taste, um Sterntaste changuse zu modese Modi &auml;ndern</center>";
 		xc.appendChild(xd);
-		
-		
+
+
 		var num_animations_complete=0;
 		var num_animations_total=clones.length;
-		
+
 		$(xd).animate({opacity:1.0},1700,function(){});
-		
+
 		for(var cidx=0;cidx<clones.length;cidx++){
-			
+
 			document.getElementById("main_div").appendChild(window.CLONES[cidx]);
 			window.CLONES[cidx].style.position="absolute";
 			window.CLONES[cidx].style.left=surfs[cidx].getBoundingClientRect().left;
 			window.CLONES[cidx].style.top=surfs[cidx].getBoundingClientRect().top;
-			
+
 			$(window.CLONES[cidx]).animate({opacity:1.0},1700,function(){
 				num_animations_complete++;
 				if(num_animations_complete==num_animations_total){
 					if(window.CL)console.log("reparenting ...");
-					
+
 					window.setTimeout(me.start2,2000);
-					
+
 				}
 				else{
 					if(window.CL)console.log("not ready: "+num_animations_complete);
@@ -333,19 +333,19 @@ var TuxMathScrabble=function(){
 		var num_animations_complete=0;
 		var num_animations_total=window.CLONES.length;
 		for(var cidx=0;cidx<window.CLONES.length;cidx++){
-			
+
 			var xdest=(1.-2.*Math.random())*xc;
 			xdest_str="+="+xdest+"px";
 			if(xdest<0)xdest_str="-="+Math.abs(xdest)+"px";
 			if(window.CL)console.log(xdest_str);
-			
+
 			var ydest=(1.-2.*Math.random())*yc;
 			ydest_str="+="+ydest+"px";
 			if(ydest<0)ydest_str="-="+Math.abs(ydest)+"px";
 			if(window.CL)console.log(ydest_str);
-			
+
 			$(window.CONTAINER_SURF).animate({opacity:0.0},3000);
-			
+
 			$(window.CLONES[cidx]).animate({top:"-=250px",opacity:0.0},3000,function(){
 				num_animations_complete++;
 				if(num_animations_complete==num_animations_total){
@@ -357,21 +357,21 @@ var TuxMathScrabble=function(){
 					if(window.CL)console.log("not ready: "+num_animations_complete);
 				}
 			});
-		
+
 		}
 	}
 	me.start3=function(){
-		
+
 		for(var cidx=0;cidx<window.CLONES.length;cidx++)
 			document.getElementById("main_div").removeChild(window.CLONES[cidx]);
-		
+
 		me.board.show_occupied();
-		
+
 		me.board.fade_on();
-		
+
 		window.RUNNING=true;
 		window.setTimeout(window.THE_TMS_INSTANCE.moveCB,2000);
-		
+
 	}
 	me.stop=function(){
 		window.RUNNING=false;
@@ -382,44 +382,44 @@ var TuxMathScrabble=function(){
 			['_b10','_b11','_b12'],
 			['_b20','_b21','_b22',]
 		];
-		
+
 		var viz="hidden";
 		for(var idx=0;idx<2;idx++){//set the indicator
 			var rid="br"+(idx+1);
 			//if(window.CL)console.log("setting ROW"+rid+" to "+viz);
 			document.getElementById(rid).style.visibility=viz;
-			
+
 			for(var cidx=0;cidx<ids[idx].length;cidx++){
 				bid=ids[idx][cidx];
 				//if(window.CL)console.log("setting BUTTON"+bid+" to "+viz);
 				document.getElementById(bid).style.visibility=viz;
 			}
 		}
-		
+
 		viz="visible";
 		var rid="br"+(window.PLAYER_IDX+1);
 		//if(window.CL)console.log("setting ROW "+rid+" to "+viz);
 		document.getElementById(rid).style.visibility=viz;
-		
+
 		for(var idx=0;idx<2;idx++){//set the indicator
-			
+
 			if(window.PLAYER_IDX!=idx)continue;
-			
+
 			if(window.CL)console.log("toggling row for PLAYER_IDX="+window.PLAYER_IDX);
 			var rid="br"+(idx+1);
 			//if(window.CL)console.log("setting ROW"+rid+" to "+viz);
 			document.getElementById(rid).style.visibility=viz;
-			
+
 			bid=ids[idx][0]
 			//if(window.CL)console.log("setting 0th "+bid+" to "+viz);
 			document.getElementById(bid).style.visibility=viz;
-			
+
 			try{document.getElementById(bid).removeEventListener("click",window.THE_TMS_INSTANCE.commitCB);}
 			catch(e){if(window.CL)console.log("exception removing commitCB");}
-			
+
 			try{document.getElementById(bid).removeEventListener("click",window.THE_TMS_INSTANCE.moveCB);}
 			catch(e){if(window.CL)console.log("exception removing moveCB");}
-			
+
 			if(window.MODE==0){
 				if(window.CL)console.log("not adding any callback");
 			}
@@ -443,7 +443,7 @@ var TuxMathScrabble=function(){
 					document.getElementById(bid).addEventListener("click",window.THE_TMS_INSTANCE.commitCB);
 				}
 			}
-			
+
 			if(window.CL)console.log("toggling individual buttons for PLAYER_IDX="+window.PLAYER_IDX);
 			for(var cidx=1;cidx<ids[idx].length;cidx++){
 				bid=ids[idx][cidx];
@@ -453,18 +453,18 @@ var TuxMathScrabble=function(){
 				else if(idx==1 && window.PLAYER2!="robot")document.getElementById(bid).style.visibility=viz;
 			}
 		}
-		
+
 	}
-	
+
 	me.render_scores=function(){
-		
+
 		d=document.getElementById("scores_menu")
 		d.innerHTML="";
 		d.className="ui-btn ui-btn-inline ui-mini ui-corner-all";
-		
+
 
 ////////PLAYERS
-		
+
 		d1=document.createElement("div");
 		//d1.style.background="blue";
 		var modes=["Robot-Robot","Robot-Human","Human-Robot","Human-Human"];
@@ -474,29 +474,29 @@ var TuxMathScrabble=function(){
 		d1.innerHTML+="<br><span>"+window.THE_TMS_INSTANCE.players[1].player_name+" 2:  "+me.players[1].score+"</span>";
 		d1.innerHTML+="<hline>";
 		d.appendChild(d1);
-		
-		
+
+
 ////////SETTINGS
 		d1=document.createElement("div");
 		d1.innerHTML="<span>Level:  "+window.LEVEL+"</span>";
 		d.appendChild(d1);
-		
+
 		d1=document.createElement("div");
 		d1.innerHTML="<span>Goal:  "+window.THRESHOLD+"</span>";
 		d.appendChild(d1);
-		
+
 		d1=document.createElement("div");
 		d1.innerHTML="<span>TuxFactor:  "+window.TUXFACTOR+"</span>";
 		d.appendChild(d1);
-		
+
 //////////Window W,H:
 		//if(window.CL){
 			d1=document.createElement("div");
 			d1.id="WidthHeightInfo";
 			d1.innerHTML="<span>W,H:  "+window.innerWidth+", "+window.innerHeight+"</span>";
 			d.appendChild(d1);
-		//}		
-		
+		//}
+
 		if(window.MODE>-1){
 			finishB=document.createElement("input");
 			finishB.type="button";
@@ -506,7 +506,7 @@ var TuxMathScrabble=function(){
 			finishB.className="ui-btn ui-btn-inline ui-mini ui-corner-all";
 			finishB.setAttribute("data-icon","star");
 			finishB.setAttribute("data-mini","true");
-			
+
 			d=document.getElementById("collect_button_div");
 			d.innerHTML="";
 			d.className="ui-btn ui-btn-inline ui-mini ui-corner-all";
@@ -516,7 +516,7 @@ var TuxMathScrabble=function(){
 			d.style.visibility="hidden";
 			d.disabled=true;
 			if(me.players[window.PLAYER_IDX].score >= window.THRESHOLD){
-				
+
 				d.style.opacity=1.;
 				d.disabled=false;
 				d.style.visibility="visible";
@@ -525,26 +525,26 @@ var TuxMathScrabble=function(){
 				}
 				else{
 					finishB.addEventListener("click",me.autoteach_feature,false);
-					
+
 				}
-				
+
 			}
 			d.appendChild(finishB);
 		}
-		
+
 		$('#bg').trigger('create');
 	}
 	me.autoteach_feature=function(e){
 		confirm("This is an AutoTeach feature: www.autoteach.net");
 	}
 	me.moveCB=function(e){
-		
+
 		if(window.CL)console.log("@moveCB");
 		if(window.CL && e!=null)console.log(e);
-		
+
 		log_reset();
 		me.render_scores();
-		
+
 		if(window.AMSTUCK==0){
 			if(window.CL)console.log("@moveCB ADDING GoStageL");
 			me.add_anim("GoStageL");
@@ -556,16 +556,16 @@ var TuxMathScrabble=function(){
 			me.moveCB2();
 		}
 	}
-	me.moveCB2=function(e){	
-		
+	me.moveCB2=function(e){
+
 		if(window.CL)console.log("@moveCB2");
-		
+
 		me.take_turn();
 		me.board.show_occupied();
-		
+
 		me.render_scores();
 		me.set_indicator();
-		
+
 		if(window.AMSTUCK>3){
 			if(window.CL)console.log("restarting");
 			me.stop();
@@ -579,56 +579,56 @@ var TuxMathScrabble=function(){
 		me.board.show_occupied();
 	}
 	me.take_turn=function(){
-		
+
 		if(window.CL)console.log("@take_turn");
-		
+
 		timer=window.TIMER;
 		timer.reset();
-		
+
 		me.submission=new Array();
-		
+
 		if(me.players[window.PLAYER_IDX].robot){
-			
+
 			var rlist=me.solver.get_rlist(me.trays[window.PLAYER_IDX]);
-			
+
 			if(window.CL)console.log("tms rlist: "+JSON.stringify(rlist));
-			
+
 			var tmp_spots=new Array();
 			var tmp_tiles=new Array();
 			var dtmp_tiles=new Array();
-			
+
 			var num_animations_complete=0;
 			var num_animations_total=0;
-			
+
 			if(rlist){
-				
+
 				for(var ridx=0;ridx<rlist.length;ridx++){
-					
+
 					num_animations_total++;
-					
+
 					var ukey=rlist[ridx][0];
 					var tm=rlist[ridx][1];
 					var tn=rlist[ridx][2];
-					
+
 					var txy0 = me.trays[window.PLAYER_IDX].get_position(ukey);
 					var tx0 = txy0.left;
 					var ty0 = txy0.top;
-					
+
 					var s=me.board.get_spot(tm,tn);
 					tmp_spots.push(s);
-					
+
 					var t=me.trays[window.PLAYER_IDX].get_tile(ukey);
 					tmp_tiles.push(t);
 					t.style.visibility="hidden";
 					s.take_guest(t);
-					
+
 					var txy1=t.getBoundingClientRect();
 					var tx1=txy1.left;
 					var ty1=txy1.top;
-					
+
 					var dx=tx1-tx0;
 					var dy=ty1-ty0;
-					
+
 					var dxstr="+="+Math.abs(dx)+"px";
 					if(dx<0)dxstr="-="+Math.abs(dx)+"px";
 					var dystr="+="+Math.abs(dy)+"px";
@@ -637,17 +637,23 @@ var TuxMathScrabble=function(){
 						dy=ty0-ty1;
 						dystr="-="+Math.abs(dy)+"px";
 					}
-					
+
 					t.draggable=false;
 					s.occupied.true;
 					s.lock();
 					s.surf.parentNode.removeEventListener("drop",window.THE_TMS_INSTANCE.drop);
 					s.surf.parentNode.removeEventListener("dragover",window.THE_TMS_INSTANCE.allow_drop);
 					me.board.increment_num_commited();
-					
+
 					var dtmp=document.createElement("div");
 					dtmp.className="player"+(window.PLAYER_IDX+1);
 					dtmp.innerHTML=t.innerHTML;//Nice!does complete clone of multiple programatically-added children ... i'm surprised.
+
+					console.log(t.innerHTML);
+					console.log(dtmp.innerHTML);
+					console.log("fontSize="+t.style.fontSize);
+					dtmp.style.fontSize=t.style.fontSize;
+					
 					dtmp.style.width=t.style.width;
 					dtmp.style.height=t.style.height;
 					dtmp.style.opacity=0.3;
@@ -656,23 +662,23 @@ var TuxMathScrabble=function(){
 						dtmp.style.background="#1d1d1d";
 					}
 					dtmp_tiles.push(dtmp);
-					
+
 					document.getElementById("main_div").appendChild(dtmp_tiles[ridx]);
 					dtmp.style.position="absolute";
 					dtmp.style.left=tx0;
 					dtmp.style.top=ty0;
-					
+
 					$(dtmp).animate({opacity:0.8,top:dystr,left:dxstr},(ridx+1)*600,function(){
-						
+
 						num_animations_complete++;
-						
+
 						if(num_animations_complete==num_animations_total){
 							if(window.CL)console.log("reparenting ...");
 							for(var sidx=0;sidx<tmp_tiles.length;sidx++){
 								tmp_tiles[sidx].style.visibility="visible";
 								//tmp_tiles[sidx].parentNode.style.opacity=1.0;
 								dtmp_tiles[sidx].style.visibility="hidden";
-								
+
 							}
 							if(window.CL)console.log("calling take_turnCB 1");
 							me.take_turnCB();
@@ -700,20 +706,20 @@ var TuxMathScrabble=function(){
 		//just don't call me.take_turnCB() from here else short-circuits wait-for-player-to-finish
 	}
 
-			
+
 	me.take_turnCB=function(){
-		
-		if(window.CL)console.log("@take_turnCB");	
-		
+
+		if(window.CL)console.log("@take_turnCB");
+
 		me.add_anim("GoStageR");
 		me.add_anim("Default");
 		me.add_anim("Taunt");
-		
+
 		if(window.PLAYER_IDX==1)
 			me.trays[0].draw_tiles(1);
 		else
 			me.trays[1].draw_tiles(2);
-		
+
 		///////////////////////////////
 		////INCREMENT PLAYER INDEX
 		///////////////////////////////
@@ -728,8 +734,8 @@ var TuxMathScrabble=function(){
 			me.add_anim("Default");
 		}
 	}
-	
-	
+
+
 	me.sleep=function(milliseconds) {
 		var start = new Date().getTime();
 			for (var i = 0; i < 1e7; i++) {
@@ -761,15 +767,15 @@ var TuxMathScrabble=function(){
 
 		if(window.CL)console.log("APPENDING QID="+me.qid+" "+actor_name+" "+maneuver_name);
 		me.qid+=1;//before animate b/c animate can take time and get 2x same qid
-		
+
 		me.queue.push(obj)
 		me.animate();
-		
+
 	}
 	me.animate=function(){
-		
+
 		var obj;
-		
+
 		if(window.MANEUVER_IN_PROGRESS==true){
 			if(window.CL)console.log("animate returning b/c IN_PROGRESS");
 			return;//willl call self
@@ -783,17 +789,17 @@ var TuxMathScrabble=function(){
 			if(window.CL)console.log("animate returning b/c empty queue: "+me.queue.length);
 			return;//empty queue
 		}
-		
+
 		var player_idx=obj['player_idx'];
 		var actor_name=obj['actor_name'];
 		var category=obj['category'];
 		var maneuver_name=obj['maneuver_name'];
 		var xdest=obj['xdest'];
 		var callback=obj['callback'];
-		
+
 		if(window.CL)console.log("maneuver begin");
 		if(window.CL)console.log("ANIMATE: "+obj['qid']+" "+me.queue.length+" "+player_idx+" "+actor_name+" "+category+" "+maneuver_name+" "+xdest);
-		
+
 		////////////////////////////////////////////////////
 		//////////////////YES DESTINATION///////////////////
 		////////////////////////////////////////////////////
@@ -821,7 +827,7 @@ var TuxMathScrabble=function(){
 			m_copy.push(m[2]);
 			m_copy.push(m[3]);
 			m_copy.push(m[4]);
-			
+
 			if(dx>=0){
 				m_copy[1]="+="+Math.abs(m[1])+"px";
 				dx_list+=Math.abs(m[1]);
@@ -832,52 +838,52 @@ var TuxMathScrabble=function(){
 			}
 			if(Math.abs(dx)>Math.abs(dx_list))
 				M.push(m_copy);
-		
+
 		}}
 		if(window.CL)console.log("made custom maneuver list of length: "+M.length);
 		if(M.length==0)window.MANEUVER_IN_PROGRESS=false;
-		
+
 		var num_complete=0;
 		var num_total=M.length;
-		
-		
-		
+
+
+
 		for(var midx=0;midx<num_total;midx++){
-			
+
 			if(!window.MANEUVER_IN_PROGRESS){
 				window.PLAYERS[player_idx].actor.reloc();
 				me.queue=[];
 				break;//only changed externally by resetCB(), else wanders off-stage!
 			}
 			var actor_rect=document.getElementById(actor_name+"_actor_div").getBoundingClientRect();
-			
+
 			var surf=window.PLAYERS[player_idx].actor.div;
-			
+
 			$("#"+surf.id).animate({opacity:1.0},100, function(){
-				
+
 				try{
-					
+
 					//Now using actor's pre-loaded images:
 					document.getElementById(actor_name+"_actor_img").src=window.PLAYERS[player_idx].actor.imgs[ M[num_complete][0] ].src;//"/static/tms/Actors/"+actor_name+"/"+M[num_complete][0];
 					//window.PLAYERS[player_idx].actor.img=window.PLAYERS[player_idx].actor.imgs[ M[num_complete][0] ];
-					
+
 					$("#"+actor_name+"_actor_div").css({
 						left:M[num_complete][1],
 						top:M[num_complete][2],
 					});
 					num_complete++;
-					
+
 					actor_rect=document.getElementById(actor_name+"_actor_div").getBoundingClientRect();
-					
+
 					if(category=="GoStageL"){
 						if(actor_rect.left < xdest){window.MANEUVER_IN_PROGRESS=false;condition=false;}
 					}
 					else if(category=="GoStageR"){
 						if( (actor_rect.left+actor_rect.width) > xdest){window.MANEUVER_IN_PROGRESS=false;condition=false;}
 					}
-					
+
 					if(num_complete==num_total){//here=wait until anim is complete
-						
+
 						if(window.CL)console.log("maneuver end:"+num_complete+"/"+num_total+" queue.length="+me.queue.length+" x="+actor_rect.left+","+(actor_rect.left+actor_rect.width));
 						window.MANEUVER_IN_PROGRESS=false;
 						if(callback!=null){
@@ -885,7 +891,7 @@ var TuxMathScrabble=function(){
 							window.setTimeout(callback,1000);
 						}
 						me.animate();
-						
+
 					}
 					else{
 						//console.log(M[num_complete][1]+","+M[num_complete][2]);
@@ -901,15 +907,15 @@ var TuxMathScrabble=function(){
 				}
 			});
 		}//for
-		
+
 		}//if
 		////////////////////////////////////////////////////
 		//////////////////NO DESTINATION////////////////////
 		////////////////////////////////////////////////////
 		else{
-		
+
 		if(window.CL)console.log("ENTERING NO DESTINATION SECTION");
-		
+
 		var num_complete=0;
 		var num_total=MANEUVERS[actor_name][category][maneuver_name].length;
 		window.MANEUVER_IN_PROGRESS=true;
@@ -920,19 +926,19 @@ var TuxMathScrabble=function(){
 			var imgname=MANEUVERS[actor_name][category][maneuver_name][midx][0];
 			var dx=MANEUVERS[actor_name][category][maneuver_name][midx][1];
 			var dy=MANEUVERS[actor_name][category][maneuver_name][midx][2];
-			
+
 			//window.PLAYERS[player_idx].actor.add_info(category+" "+me.queue.length);
-			
+
 			$("#"+surf.id).animate({opacity:1.0},100, function(){
 				//console.log(midx+", "+actor_name+", "+imgname+", "+dx+", "+dy);
 				try{
-					
+
 					//Now using actor's pre-loaded images:
 					if(window.CL)console.log("in NO section referring to MANEUVERS");
 					var fname=MANEUVERS[actor_name][category][maneuver_name][num_complete][0];
 					document.getElementById(actor_name+"_actor_img").src=window.PLAYERS[player_idx].actor.imgs[ fname ].src;//"/static/tms/Actors/"+actor_name+"/"+M[num_complete][0];
 					//document.getElementById(actor_name+"_actor_img").src="/static/tms/Actors/"+actor_name+"/"+MANEUVERS[actor_name][category][maneuver_name][num_complete][0];
-					
+
 					$("#"+actor_name+"_actor_div").css({
 						left:MANEUVERS[actor_name][category][maneuver_name][num_complete][1],
 						top:MANEUVERS[actor_name][category][maneuver_name][num_complete][2],
@@ -946,7 +952,7 @@ var TuxMathScrabble=function(){
 							window.setTimeout(callback,1000);
 						}
 						me.animate();
-						
+
 					}
 					else{
 						//console.log(document.getElementById(actor_name+"_actor_div").getBoundingClientRect().left+"/"+xdest);
@@ -956,20 +962,20 @@ var TuxMathScrabble=function(){
 					if(window.CL)console.log("->NO DESTINATION "+e);
 					if(window.CL)console.log(actor_name+" "+category+" "+maneuver_name+" "+num_complete);
 					window.MANEUVER_IN_PROGRESS=false;
-					
+
 				}
 			});
 		}
 		}
-		
-		
+
+
 		if(!window.MANEUVER_IN_PROGRESS){
 			if(window.CL)console.log("calling me.animate from within @end");
 			me.animate();
 		}
-		
+
 	}
-	
+
 	me.mouse_down=function(ev){
 		var tile=null;
 		var last_spot=null;
@@ -985,29 +991,29 @@ var TuxMathScrabble=function(){
 			tile=ev.target.parentNode;
 			last_spot=ev.target.parentNode.parentNode;
 		}
-		
+
 		log("tile.id="+tile.id);
 		log("last_spot.id="+last_spot.id);
-		
-		
+
+
 		var found=false;
 		for(var idx=0;idx<me.submission.length;idx++)
 			if(me.submission[idx]['surf_id']==tile.id)
 				found=true;
-		
+
 		log("mouse_down sec1 found="+found);
-		
+
 		if(!found){
 			pyld={};
 			try{
 				window.LAST_SPOT_ID=last_spot.id;
 				log("sec1 window.LAST_SPOT_ID="+window.LAST_SPOT_ID);
-				
+
 				pyld=JSON.parse(tile.id);
 				log("mouse_down parse=okay");
-				
+
 				pyld['last_spot_id']=last_spot.id;
-				
+
 				pyld['surf_id']=tile.id;
 				pyld['spot_id']='blank';
 				pyld['uchar']=tile.innerHTML;
@@ -1022,28 +1028,28 @@ var TuxMathScrabble=function(){
 			}
 		}
 	}
-	
+
 	me.drag=function(e){
 		if(window.CL)console.log("drag");
 		e.dataTransfer.setData("Text",e.target.id);
 	}
-	
+
 	me.allow_drop=function(ev){
 		if(window.CL)console.log("allow_drop");
 		//if(e.target.occupied)return;
 		//log(e.target.id);
 		ev.preventDefault();
 	}
-	
+
 	me.drop=function(ev){
 		if(window.CL)console.log("drop");
 		ev.preventDefault();
 		var data=ev.dataTransfer.getData("Text");
 		ev.target.appendChild(document.getElementById(data));
-		
+
 		msg="appending "+JSON.parse(data)['ukey']+" to spot "+JSON.parse(ev.target.id)['ridx']+", "+JSON.parse(ev.target.id)['cidx'];
 		if(window.CL)console.log(msg);
-		
+
 		found=false;
 		for(var idx=0;idx<me.submission.length;idx++){
 			if(me.submission[idx]['surf_id']==data){
@@ -1052,7 +1058,7 @@ var TuxMathScrabble=function(){
 				break;
 			}
 		}
-		
+
 		//if submission not found (typically mouse error at mouse_down) then can still add it here:
 		if(!found){
 			try{
@@ -1063,7 +1069,7 @@ var TuxMathScrabble=function(){
 				pyld['spot_id']=ev.target.id;
 				pyld['uchar']=pyld['uchar'];
 				pyld['class']=pyld['class'];
-				
+
 				if(ev.target.B==0)
 					me.submission.push(pyld);
 			}
@@ -1073,12 +1079,12 @@ var TuxMathScrabble=function(){
 			}
 		}
 	}
-	
+
 	me.populate_scores_menu=function(){
 		sb=document.getElementById("scores_menu")
-		
+
 		var modes=["Robot-Robot","Robot-Human","Human-Robot","Human-Human"];
-		
+
 		d=document.createElement("div");
 		d.id='MODE_LABEL';
 		d.innerHTML="<span>MODE:  "+window.MODE+": "+modes[window.MODE]+"</span>";
@@ -1088,27 +1094,27 @@ var TuxMathScrabble=function(){
 		d.id='LEVEL_LABEL';
 		d.innerHTML="<span>Level:  "+window.LEVEL+"</span>";
 		sb.appendChild(d);
-		
+
 		d=document.createElement("div");
 		d.id='THRESHOLD_LABEL';
 		d.innerHTML="<span>Goal:  "+window.THRESHOLD+"</span>";
 		sb.appendChild(d);
-	
+
 		d=document.createElement("div");
 		d.id='TUXFACTOR_LABEL';
 		d.innerHTML="<span>TuxFactor:  "+window.TUXFACTOR+"</span>";
 		sb.appendChild(d);
-	
+
 		d=document.createElement("div");
 		d.innerHTML="<span>Player 1:  "+window.me.players[0].score+"</span>";
 		sb.appendChild(d);
-		
+
 		d=document.createElement("div");
 		d.innerHTML="<span>Player 2:  "+window.me.players[1].score+"</span>";
 		sb.appendChild(d);
 	}
-	
-	
+
+
 	me.make_player_buttons=function(){
 		//This gets called 1x at beginning, subsequent mgmt handled by TMS.set_indicator()
 		tooltips=[
@@ -1123,39 +1129,39 @@ var TuxMathScrabble=function(){
 			['_b10','_b11','_b12'],
 			['_b20','_b21','_b22',]
 		];
-		
-		
+
+
 		var player1_CBs=[window.THE_TMS_INSTANCE.commitCB,window.THE_TMS_INSTANCE.throwCB,window.THE_TMS_INSTANCE.exchange];
 		var player1_viz=['visible','visible','visible',];
-		
+
 		var player2_CBs=[window.THE_TMS_INSTANCE.commitCB,window.THE_TMS_INSTANCE.throwCB,window.THE_TMS_INSTANCE.exchange];
 		var player2_viz=['visible','visible','visible',];
-		
+
 		CBs=[
 			player1_CBs,
 			player2_CBs
 		];
-		
+
 		viz=[
 			player1_viz,
 			player2_viz,
 		];
-		
+
 		for(var pidx=1;pidx<3;pidx++){
-			
+
 			br=document.getElementById("br"+pidx);
 			//while(br.hasChildNodes())
 			//	delete br.lastChild;
-			
+
 			c=br.insertCell(-1);
 			d=document.createElement("div");
 			tt=document.createElement("table");
 			rr=tt.insertRow(-1);
-			
+
 			for(var idx=0;idx<icons[pidx-1].length;idx++){
-				
+
 				cc=rr.insertCell(-1);
-				
+
 				pageB=document.createElement("input");
 				pageB.type="button";
 				cc.id=ids[pidx-1][idx];
@@ -1165,11 +1171,11 @@ var TuxMathScrabble=function(){
 				pageB.setAttribute("data-icon",icons[pidx-1][idx]);
 				pageB.setAttribute("data-mini","true");
 				pageB.setAttribute("data-iconpos","notext");
-				
+
 				pageB.addEventListener("click",CBs[pidx-1][idx],false);
-				
+
 				cc.appendChild(pageB);
-				
+
 			}
 			d.appendChild(tt);
 			c.appendChild(d);
